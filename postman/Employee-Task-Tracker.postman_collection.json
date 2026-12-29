@@ -1,0 +1,2060 @@
+{
+  "info": {
+    "_postman_id": "a7f2b4c1-9d3e-4e52-8b6a-1f0d9c8e7a21",
+    "name": "Employee Task Tracker API",
+    "description": "Complete Postman Collection v2.1 for the Employee Task Tracker API (Node.js 20, Express 5, Sequelize 6, Oracle 19c).\n\nAuthentication architecture:\n- Access token: Short-lived JWT (30 seconds), stored in the `accessToken` collection variable and sent as a Bearer token.\n- Refresh token: Opaque token stored in an HttpOnly cookie (`ett_refresh`, Path=/api/auth, SameSite=Strict) with 8-hour absolute expiry, rotation on every refresh, and token-family reuse detection.\n- Postman's built-in cookie jar automatically manages the `ett_refresh` HttpOnly cookie across `/api/auth/login`, `/api/auth/refresh`, and `/api/auth/logout`.\n\nQuick start:\n1. Fill in `baseUrl` (default `http://localhost:5000`), `adminEmail`, `adminPassword`, `userEmail`, and `userPassword` in Collection Variables.\n2. Run `1. Authentication -> Login as Admin` to capture `accessToken` and the refresh cookie.\n3. Run requests in `2. Employees`, `3. Projects`, `4. Tasks`, `5. Comments`, and `6. Dashboard` (IDs are captured automatically into `employeeId`, `projectId`, and `taskId`).\n4. Run `1. Authentication -> Login as User` to test USER-scoped permissions, task status updates, comments, and the User dashboard.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "description": "Health check, login, 30s JWT access token capture, 8-hour HttpOnly cookie refresh rotation, current user inspection, and logout.",
+      "item": [
+        {
+          "name": "API Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Health payload indicates success', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.timestamp).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Verifies that the Express API is running."
+          }
+        },
+        {
+          "name": "Login as Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Admin login returns 30s JWT and user profile', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(data.expiresIn).to.eql(30);",
+                  "    pm.expect(data.user.role).to.eql('ADMIN');",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates as Admin, saves `accessToken`, and lets Postman's cookie jar store the HttpOnly `ett_refresh` cookie."
+          }
+        },
+        {
+          "name": "Login - Invalid Credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Returns INVALID_CREDENTIALS code', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('INVALID_CREDENTIALS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"WrongPassword!123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Verifies 401 response for wrong password or unknown email."
+          }
+        },
+        {
+          "name": "Login - Validation Error (Unknown Field)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Rejects unsupported login fields', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('UNKNOWN_FIELDS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Verifies `rejectUnknownFields` on login (`email` and `password` only)."
+          }
+        },
+        {
+          "name": "Get Current User (/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns authenticated user object', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.user).to.have.all.keys('id', 'name', 'email', 'role');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns the currently authenticated employee using the Bearer `accessToken`."
+          }
+        },
+        {
+          "name": "Get Current User - Unauthorized (No Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Returns AUTH_REQUIRED code', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('AUTH_REQUIRED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Verifies 401 response when no Bearer token is provided."
+          }
+        },
+        {
+          "name": "Refresh Access Token (Cookie Rotation)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Rotates refresh cookie and returns new 30s access token', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(data.expiresIn).to.eql(30);",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Uses the `ett_refresh` HttpOnly cookie managed by Postman's cookie jar to rotate the refresh session and issue a new 30-second access token."
+          }
+        },
+        {
+          "name": "Logout (Revoke Session & Clear Cookie)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Logout succeeds and clears accessToken variable', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.collectionVariables.set('accessToken', '');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the active refresh session in Oracle, clears the HttpOnly `ett_refresh` cookie via Set-Cookie, and resets `accessToken`."
+          }
+        },
+        {
+          "name": "Login as User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('User login saves accessToken', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(data.user.role).to.eql('USER');",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates as a standard `USER` to test role restrictions, task status updates, comments, and the User dashboard."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Employees",
+      "description": "Admin-only employee creation, listing/filtering, duplicate-email protection, and active-task deletion protection.",
+      "item": [
+        {
+          "name": "Create Employee (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Captures created employeeId without exposing passwordHash', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.employee.id).to.be.a('number');",
+                  "    pm.expect(data.employee).to.not.have.property('passwordHash');",
+                  "    pm.collectionVariables.set('employeeId', String(data.employee.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"QA Test Employee\",\n  \"email\": \"qa.employee.{{$timestamp}}@tracker.local\",\n  \"password\": \"Employee@123\",\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees"
+              ]
+            },
+            "description": "Creates an active employee (`USER` or `ADMIN`) and stores `employeeId`."
+          }
+        },
+        {
+          "name": "Create Employee - Duplicate Email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Returns EMAIL_ALREADY_EXISTS', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('EMAIL_ALREADY_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Admin\",\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"Employee@123\",\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees"
+              ]
+            },
+            "description": "Attempts to create an employee with `{{adminEmail}}` to verify unique email enforcement (409)."
+          }
+        },
+        {
+          "name": "Create Employee - Validation Error (Unsupported Field)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Rejects client-supplied passwordHash', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('UNKNOWN_FIELDS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mass Assign Attempt\",\n  \"email\": \"blocked.{{$timestamp}}@tracker.local\",\n  \"password\": \"Employee@123\",\n  \"passwordHash\": \"should-be-rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees"
+              ]
+            },
+            "description": "Verifies `rejectUnknownFields` rejects `passwordHash` on employee creation."
+          }
+        },
+        {
+          "name": "List Employees (Filtered & Paginated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns employees array and pagination metadata', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.employees).to.be.an('array');",
+                  "    pm.expect(data.pagination).to.have.all.keys('totalRecords', 'currentPage', 'pageSize', 'totalPages');",
+                  "    if (!pm.collectionVariables.get('employeeId') && data.employees.length > 0) {",
+                  "        pm.collectionVariables.set('employeeId', String(data.employees[0].id));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/employees?page=1&limit=10&role=USER&isActive=Y",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "role",
+                  "value": "USER"
+                },
+                {
+                  "key": "isActive",
+                  "value": "Y"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists employees with optional `page`, `limit`, `role`, `isActive`, and `search` filters."
+          }
+        },
+        {
+          "name": "List Employees - Forbidden for User Role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 when authenticated as USER', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns FORBIDDEN code', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/employees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees"
+              ]
+            },
+            "description": "Run after `1. Authentication -> Login as User` to confirm non-Admin users receive 403 Forbidden."
+          }
+        },
+        {
+          "name": "Delete Employee - Active Task Protection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Blocks deletion with 409 when active tasks exist', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('EMPLOYEE_HAS_ACTIVE_TASKS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/employees/{{employeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees",
+                "{{employeeId}}"
+              ]
+            },
+            "description": "Run while `{{employeeId}}` still has at least one `TODO` or `IN_PROGRESS` task assigned to verify 409 `EMPLOYEE_HAS_ACTIVE_TASKS`."
+          }
+        },
+        {
+          "name": "Delete Employee (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns deletedEmployeeId and clears variable', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.deletedEmployeeId).to.be.a('number');",
+                  "    pm.collectionVariables.set('employeeId', '');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/employees/{{employeeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "employees",
+                "{{employeeId}}"
+              ]
+            },
+            "description": "Deletes `{{employeeId}}` once active tasks are completed, reassigned, or deleted."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Projects",
+      "description": "Admin-only project CRUD, manager validation, task summary retrieval, and active-task deletion protection.",
+      "item": [
+        {
+          "name": "Create Project (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Captures created projectId', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.project.id).to.be.a('number');",
+                  "    pm.collectionVariables.set('projectId', String(data.project.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Workflow Portal {{$timestamp}}\",\n  \"description\": \"Internal project created via Postman collection.\",\n  \"status\": \"ACTIVE\",\n  \"managerId\": {{employeeId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Creates a project assigned to active manager `{{employeeId}}` (or set `managerId` to `null`) and stores `projectId`."
+          }
+        },
+        {
+          "name": "Create Project - Validation Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A\",\n  \"status\": \"INVALID_STATUS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ]
+            },
+            "description": "Verifies validation rules on project name length and status enum."
+          }
+        },
+        {
+          "name": "List Projects (Filtered & Paginated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns projects array and pagination', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.projects).to.be.an('array');",
+                  "    pm.expect(data.pagination).to.have.all.keys('totalRecords', 'currentPage', 'pageSize', 'totalPages');",
+                  "    if (!pm.collectionVariables.get('projectId') && data.projects.length > 0) {",
+                  "        pm.collectionVariables.set('projectId', String(data.projects[0].id));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects?page=1&limit=10&status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                },
+                {
+                  "key": "managerId",
+                  "value": "{{employeeId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists projects with optional `page`, `limit`, `status`, `managerId`, and `search` query filters."
+          }
+        },
+        {
+          "name": "Get Project by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns project and taskSummary', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.project.id).to.be.a('number');",
+                  "    pm.expect(data.taskSummary).to.have.all.keys('total', 'active', 'completed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}"
+              ]
+            },
+            "description": "Retrieves project details along with `taskSummary` counts."
+          }
+        },
+        {
+          "name": "Get Project - Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns PROJECT_NOT_FOUND', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('PROJECT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "2147483647"
+              ]
+            },
+            "description": "Verifies 404 response for a nonexistent project ID."
+          }
+        },
+        {
+          "name": "Update Project (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns updated project', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.project.status).to.eql('ON_HOLD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Workflow Portal Updated\",\n  \"description\": \"Updated project description.\",\n  \"status\": \"ON_HOLD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}"
+              ]
+            },
+            "description": "Updates project metadata (`name`, `description`, `status`, or `managerId`)."
+          }
+        },
+        {
+          "name": "Delete Project - Active Task Protection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Blocks deletion with 409 when active tasks exist', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('PROJECT_HAS_ACTIVE_TASKS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}"
+              ]
+            },
+            "description": "Run while `{{projectId}}` contains at least one `TODO` or `IN_PROGRESS` task to verify 409 `PROJECT_HAS_ACTIVE_TASKS`."
+          }
+        },
+        {
+          "name": "Delete Project (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Deletes project while preserving completed tasks', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.deletedProjectId).to.be.a('number');",
+                  "    pm.collectionVariables.set('projectId', '');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "projects",
+                "{{projectId}}"
+              ]
+            },
+            "description": "Deletes `{{projectId}}` once no active tasks remain; completed tasks are preserved with `projectId` set to `NULL`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Tasks",
+      "description": "Task creation, assignment/reassignment, filtering, status updates, and Admin vs User permission checks.",
+      "item": [
+        {
+          "name": "Create Task (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Captures created taskId', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.task.id).to.be.a('number');",
+                  "    pm.collectionVariables.set('taskId', String(data.task.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Verify API Integration {{$timestamp}}\",\n  \"description\": \"Created via Postman collection for Phase 6 verification.\",\n  \"status\": \"TODO\",\n  \"dueDate\": \"2027-01-15\",\n  \"employeeId\": {{employeeId}},\n  \"projectId\": {{projectId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            },
+            "description": "Creates a task assigned to `{{employeeId}}` under `{{projectId}}` and stores `taskId`."
+          }
+        },
+        {
+          "name": "Create Task - Validation Error (Invalid Due Date)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Returns VALIDATION_ERROR', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Invalid Date Task\",\n  \"dueDate\": \"2027-02-30\",\n  \"employeeId\": {{employeeId}},\n  \"projectId\": {{projectId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ]
+            },
+            "description": "Verifies strict calendar `YYYY-MM-DD` due date validation."
+          }
+        },
+        {
+          "name": "List Tasks (Role-Scoped & Filtered)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns tasks array and pagination', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.tasks).to.be.an('array');",
+                  "    pm.expect(data.pagination).to.have.all.keys('totalRecords', 'currentPage', 'pageSize', 'totalPages');",
+                  "    if (!pm.collectionVariables.get('taskId') && data.tasks.length > 0) {",
+                  "        pm.collectionVariables.set('taskId', String(data.tasks[0].id));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "status",
+                  "value": "TODO",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "employeeId",
+                  "value": "{{employeeId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "projectId",
+                  "value": "{{projectId}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admins see all tasks and can filter by `employeeId`/`projectId`; Users automatically see only tasks assigned to them."
+          }
+        },
+        {
+          "name": "Get Task by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns task details', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.task.id).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Admins can view any task; Users can view only tasks assigned to them."
+          }
+        },
+        {
+          "name": "Get Task - Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns TASK_NOT_FOUND', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('TASK_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "2147483647"
+              ]
+            },
+            "description": "Verifies 404 response for a nonexistent task ID."
+          }
+        },
+        {
+          "name": "Update Task Details & Assignment (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updates task fields', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.task.title).to.include('Updated');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Verify API Integration Updated\",\n  \"description\": \"Updated description and due date.\",\n  \"dueDate\": \"2027-01-20\",\n  \"employeeId\": {{employeeId}},\n  \"projectId\": {{projectId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Admin-only endpoint for editing task details and reassigning `employeeId` / `projectId`."
+          }
+        },
+        {
+          "name": "Update Task Status (Admin or Assigned User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Updates status to IN_PROGRESS', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.task.status).to.eql('IN_PROGRESS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "status"
+              ]
+            },
+            "description": "Updates only `status` (`TODO`, `IN_PROGRESS`, or `DONE`). Accessible to Admin or the assigned User."
+          }
+        },
+        {
+          "name": "Update Task Status - Validation Error (Extra Field Rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Rejects non-status fields with STATUS_ONLY_UPDATE', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('STATUS_ONLY_UPDATE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"title\": \"Unauthorized Title Change\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "status"
+              ]
+            },
+            "description": "Verifies that `PATCH /api/tasks/:id/status` strictly allows only the `status` field."
+          }
+        },
+        {
+          "name": "Update Task Details - Forbidden for User Role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 403 when authenticated as USER', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns FORBIDDEN code', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"User Cannot Edit Title\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Run after `1. Authentication -> Login as User` to confirm Users cannot modify task title, description, assignment, project, or due date."
+          }
+        },
+        {
+          "name": "Delete Task (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Deletes task and clears taskId variable', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.deletedTaskId).to.be.a('number');",
+                  "    pm.collectionVariables.set('taskId', '');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}"
+              ]
+            },
+            "description": "Deletes `{{taskId}}` (cascading associated comments in Oracle)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Comments",
+      "description": "Chronological task comments with server-derived commenter identity and task-assignment authorization.",
+      "item": [
+        {
+          "name": "Add Comment to Task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Creates comment with server-derived identity', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.comment.id).to.be.a('number');",
+                  "    pm.expect(data.comment.commenterName).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commentText\": \"Progress update: integration checks are underway.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "comments"
+              ]
+            },
+            "description": "Adds a comment to `{{taskId}}`. Accessible to Admin on any task, or User on assigned tasks only."
+          }
+        },
+        {
+          "name": "Add Comment - Validation Error (Impersonation Rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Rejects client-supplied commenter identity fields', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('UNKNOWN_FIELDS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commentText\": \"Attempting to spoof commenterName\",\n  \"commenterName\": \"Another Employee\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "comments"
+              ]
+            },
+            "description": "Verifies that `commenterName` or `employeeId` cannot be supplied in the request body."
+          }
+        },
+        {
+          "name": "List Task Comments (Chronological)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns chronological comments and pagination', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.comments).to.be.an('array');",
+                  "    pm.expect(data.pagination).to.have.all.keys('totalRecords', 'currentPage', 'pageSize', 'totalPages');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/comments?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "comments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Lists comments for `{{taskId}}` in chronological order (`createdAt ASC, id ASC`)."
+          }
+        },
+        {
+          "name": "Add Comment - Unauthorized Task (User Not Assigned)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 when User is not assigned to task', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns TASK_NOT_FOUND', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('TASK_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"commentText\": \"Should be blocked if task is not assigned to current User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "{{taskId}}",
+                "comments"
+              ]
+            },
+            "description": "Run while signed in as a `USER` when `{{taskId}}` is assigned to a different employee to verify comment access isolation."
+          }
+        },
+        {
+          "name": "List Comments - Task Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Returns TASK_NOT_FOUND', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('TASK_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/2147483647/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tasks",
+                "2147483647",
+                "comments"
+              ]
+            },
+            "description": "Verifies 404 response when listing comments for a nonexistent task."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Dashboard",
+      "description": "Role-based dashboard endpoints derived strictly from the authenticated JWT employee identity.",
+      "item": [
+        {
+          "name": "Get Admin Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns ADMIN dashboard summary and distributions', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.dashboard.role).to.eql('ADMIN');",
+                  "    pm.expect(data.dashboard.summary).to.have.all.keys('tasks', 'employees', 'projects');",
+                  "    pm.expect(data.dashboard.summary.tasks).to.include.keys('total', 'todo', 'inProgress', 'done', 'unassigned', 'withoutProject');",
+                  "    pm.expect(data.dashboard.employeeTaskSummary).to.be.an('array');",
+                  "    pm.expect(data.dashboard.projectTaskSummary).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Run while signed in as Admin (`1. Authentication -> Login as Admin`)."
+          }
+        },
+        {
+          "name": "Get User Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns USER dashboard with personal task summary only', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(true);",
+                  "    pm.expect(data.dashboard.role).to.eql('USER');",
+                  "    pm.expect(data.dashboard.summary.tasks).to.have.all.keys('total', 'todo', 'inProgress', 'done');",
+                  "    pm.expect(data.dashboard).to.not.have.property('employeeTaskSummary');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Run while signed in as a standard User (`1. Authentication -> Login as User`)."
+          }
+        },
+        {
+          "name": "Get Dashboard - Unauthorized (No Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Returns AUTH_REQUIRED code', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.success).to.eql(false);",
+                  "    pm.expect(data.code).to.eql('AUTH_REQUIRED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Verifies dashboard access is rejected when no Bearer token is provided."
+          }
+        }
+      ]
+    }
+  ]
+}

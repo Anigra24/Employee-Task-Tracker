@@ -1,0 +1,77 @@
+<div class="app-shell">
+  @if (sidebarOpen()) {
+    <div class="sidebar-backdrop" (click)="closeSidebar()"></div>
+  }
+
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="sidebar-brand">
+      <span class="brand-mark">ET</span>
+      <div class="brand-text">
+        <span class="brand-title">Task Tracker</span>
+        <span class="brand-sub">Workspace</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Main navigation">
+      @for (item of navItems(); track item.route) {
+        <a
+          class="nav-link"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-icon" aria-hidden="true">
+            @switch (item.icon) {
+              @case ('dashboard') { ⊞ }
+              @case ('tasks') { ✓ }
+              @case ('projects') { ◫ }
+              @case ('employees') { ◉ }
+            }
+          </span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-footer">
+      <button
+        type="button"
+        class="logout-btn"
+        (click)="logout()"
+        [disabled]="loggingOut()"
+      >
+        {{ loggingOut() ? 'Signing out...' : 'Sign out' }}
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm menu-toggle"
+          (click)="toggleSidebar()"
+          aria-label="Toggle navigation menu"
+        >
+          ☰
+        </button>
+        <span class="topbar-title">Employee Task Tracker</span>
+      </div>
+
+      @if (authService.currentUser(); as user) {
+        <div class="topbar-user">
+          <div class="user-meta">
+            <span class="user-name">{{ user.name }}</span>
+            <app-status-badge [value]="user.role" kind="role" />
+          </div>
+          <span class="user-avatar" [attr.aria-label]="user.name">{{ userInitials() }}</span>
+        </div>
+      }
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
