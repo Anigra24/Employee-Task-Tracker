@@ -3,7 +3,8 @@ import { Component, computed, input } from '@angular/core';
 @Component({
   selector: 'app-status-badge',
   standalone: true,
-  template: `<span class="badge" [class]="badgeClass()">{{ label() }}</span>`
+  templateUrl: './status-badge.component.html',
+  styleUrl: './status-badge.component.css'
 })
 export class StatusBadgeComponent {
   readonly value = input.required<string>();

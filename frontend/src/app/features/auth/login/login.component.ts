@@ -9,73 +9,8 @@ import { extractApiError } from '../../../core/services/error.util';
   selector: 'app-login',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
-  template: `
-    <div class="auth-page">
-      <div class="auth-card">
-        <div class="auth-brand">
-          <span class="auth-logo">ET</span>
-          <div>
-            <h1 style="font-size: 1.2rem">Employee Task Tracker</h1>
-            <p class="cell-secondary">Sign in to your account</p>
-          </div>
-        </div>
-
-        @if (sessionExpired()) {
-          <div class="alert alert-warning">
-            Your session has expired. Please sign in again.
-          </div>
-        }
-
-        @if (errorMessage()) {
-          <div class="alert alert-error" role="alert">
-            {{ errorMessage() }}
-          </div>
-        }
-
-        <form class="form-grid" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <div class="form-field">
-            <label class="form-label" for="email">Email address<span class="req">*</span></label>
-            <input
-              id="email"
-              type="email"
-              class="form-input"
-              [class.invalid]="showError('email')"
-              formControlName="email"
-              autocomplete="email"
-              placeholder="name@company.com"
-            />
-            @if (showError('email')) {
-              <span class="form-error">Enter a valid email address.</span>
-            }
-          </div>
-
-          <div class="form-field">
-            <label class="form-label" for="password">Password<span class="req">*</span></label>
-            <input
-              id="password"
-              type="password"
-              class="form-input"
-              [class.invalid]="showError('password')"
-              formControlName="password"
-              autocomplete="current-password"
-              placeholder="Enter your password"
-            />
-            @if (showError('password')) {
-              <span class="form-error">Password is required.</span>
-            }
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting()">
-            {{ submitting() ? 'Signing in...' : 'Sign in' }}
-          </button>
-        </form>
-
-        <div class="auth-footer">
-          Need an account? <a routerLink="/register">Registration information</a>
-        </div>
-      </div>
-    </div>
-  `
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.css'
 })
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);

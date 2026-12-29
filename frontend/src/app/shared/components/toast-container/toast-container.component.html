@@ -1,0 +1,15 @@
+<div class="toast-stack" aria-live="polite">
+  @for (toast of notifications.toasts(); track toast.id) {
+    <div class="toast" [class]="'toast-' + toast.type">
+      <span>{{ toast.text }}</span>
+      <button
+        type="button"
+        class="toast-close"
+        (click)="notifications.dismiss(toast.id)"
+        aria-label="Dismiss notification"
+      >
+        ✕
+      </button>
+    </div>
+  }
+</div>
