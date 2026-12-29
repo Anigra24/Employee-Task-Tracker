@@ -2,6 +2,33 @@
 
 Full-stack Employee Task Tracker built with Angular 19, Node.js 20, Express 5, Sequelize 6, and Oracle 19c (`oracledb` Thin mode).
 
+## Database Migrations (Oracle 19c)
+
+Table creation is managed exclusively by Sequelize migrations in `backend/migrations/` using the existing `.env` database configuration (`config/database.js`), tracked in Oracle's `"SequelizeMeta"` table.
+
+Run all migration commands from `backend/`:
+
+- **Check migration status (read-only):**
+  ```powershell
+  npm run db:migrate:status
+  ```
+- **Initialize a fresh database:**
+  ```powershell
+  npm run db:migrate
+  ```
+- **Adopt an already-initialized database safely (no data/table changes):**
+  ```powershell
+  npm run db:migrate:baseline
+  npm run db:migrate
+  ```
+  `db:migrate:baseline` records already-existing tables in `"SequelizeMeta"` without altering tables or data, then `db:migrate` creates only any missing tables.
+- **Roll back the latest migration (development only):**
+  ```powershell
+  npm run db:migrate:undo
+  ```
+
+> **Note:** `database/schema.sql` is deprecated. Do not execute it manually.
+
 ## Postman API Collection
 
 - **Location:** `postman/Employee-Task-Tracker.postman_collection.json`

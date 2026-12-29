@@ -1,8 +1,21 @@
 
 -- =====================================================
+-- DEPRECATED: DO NOT EXECUTE MANUALLY
+-- =====================================================
+-- Table creation is now managed exclusively via Sequelize
+-- migrations in `backend/migrations/`.
+--
+-- From `backend/`, run:
+--   npm run db:migrate          (fresh database)
+--   npm run db:migrate:baseline (existing pre-created tables)
+--   npm run db:migrate:status   (check migration state)
+--
+-- Retained for historical reference only.
+-- =====================================================
+
+-- =====================================================
 -- EMPLOYEE TASK TRACKER
--- Complete Oracle Database Schema
--- Execute while connected as TASK_TRACKER.
+-- Complete Oracle Database Schema (Legacy Reference)
 -- =====================================================
 
 -- =====================================================
